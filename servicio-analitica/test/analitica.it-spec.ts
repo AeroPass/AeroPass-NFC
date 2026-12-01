@@ -31,6 +31,9 @@ const conexion = {
   port: Number(process.env.IT_MYSQL_PORT ?? 3306),
   user: process.env.IT_MYSQL_USER ?? 'root',
   password: process.env.IT_MYSQL_PASSWORD ?? '',
+  // MySQL de prueba (localhost o contenedor de CI) sin TLS y con caching_sha2_password:
+  // la primera conexión necesita la clave pública RSA del servidor.
+  allowPublicKeyRetrieval: true,
 };
 const BD_NUCLEO = 'analitica_it_nucleo';
 const BD_ANALITICA = 'analitica_it';
@@ -150,6 +153,8 @@ describirSiHayMysql('servicio de analítica · integración con MySQL', () => {
       ANALITICA_DB_USERNAME: conexion.user,
       ANALITICA_DB_PASSWORD: conexion.password,
       ANALITICA_DB_DATABASE: BD_ANALITICA,
+      ANALITICA_DB_ALLOW_PUBLIC_KEY_RETRIEVAL: 'true',
+      NUCLEO_DB_ALLOW_PUBLIC_KEY_RETRIEVAL: 'true',
       NUCLEO_DB_HOST: conexion.host,
       NUCLEO_DB_PORT: String(conexion.port),
       NUCLEO_DB_USERNAME: conexion.user,
