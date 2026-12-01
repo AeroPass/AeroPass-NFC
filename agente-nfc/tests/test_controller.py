@@ -28,6 +28,14 @@ class ScriptedReader:
 
 
 class ControllerTests(unittest.IsolatedAsyncioTestCase):
+    async def _wait_until(self, condition, timeout: float = 2.0) -> None:
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + timeout
+        while not condition():
+            if loop.time() >= deadline:
+                self.fail("La condición esperada no se cumplió a tiempo")
+            await asyncio.sleep(0.01)
+
     async def test_focus_reads_once_until_card_is_removed_and_then_rearms(self):
         reader = ScriptedReader([
             ReaderObservation(True, "Fake NFC Reader", False),
@@ -45,7 +53,14 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
         started, result = await controller.start("client-1", ReadingMode.FOCUS, emit)
         self.assertTrue(started)
         self.assertEqual(result, "started")
-        await asyncio.sleep(0.20)
+        # Espera a que el controlador procese la lectura y el retiro de la tarjeta.
+        # Se sondea el estado en lugar de dormir un tiempo fijo: la resolución del
+        # temporizador (p. ej. ~15 ms en Windows) hacía que la prueba fuera intermitente.
+        await self._wait_until(
+            lambda: any(event.get("type") == "uid" for event in events)
+            and controller.state == AgentState.WAITING_CARD
+            and not reader.observations
+        )
         uid_events = [event for event in events if event.get("type") == "uid"]
         self.assertEqual(len(uid_events), 1)
         self.assertEqual(uid_events[0]["uid"], "04A1B2C3")
@@ -71,7 +86,7 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
 
         started, _ = await controller.start("legacy-client", ReadingMode.ONCE, emit)
         self.assertTrue(started)
-        await asyncio.sleep(0.25)
+        await self._wait_until(lambda: reader.closed)
         self.assertEqual(len([event for event in events if event.get("type") == "uid"]), 1)
         self.assertEqual(controller.state, AgentState.IDLE)
         self.assertFalse(controller.is_owner("legacy-client"))

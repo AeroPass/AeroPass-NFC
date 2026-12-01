@@ -55,7 +55,7 @@ El backend organiza funcionalidades relacionadas con autenticación, usuarios, e
 - **Documentación de API:** especificación interactiva con Swagger/OpenAPI.
 - **Pruebas y despliegue local:** pruebas automatizadas para el backend y para la lógica del agente; además, hay scripts de despliegue del agente para los sistemas operativos compatibles.
 
-> **Alcance del repositorio:** la estructura disponible contiene `backend/` y `agente-nfc/`. No aparece una carpeta de frontend dentro de este repositorio; la aplicación web que consume la API y se conecta al WebSocket debe configurarse por separado.
+> **Alcance del repositorio:** la estructura disponible contiene `backend/`, `agente-nfc/` y `servicio-analitica/`. No aparece una carpeta de frontend dentro de este repositorio; la aplicación web que consume la API y se conecta al WebSocket debe configurarse por separado.
 
 ## Arquitectura
 
@@ -101,6 +101,7 @@ El backend organiza funcionalidades relacionadas con autenticación, usuarios, e
 |---|---|---|
 | `backend/` | API REST, persistencia, autenticación, autorización y módulos funcionales. | Node.js, NestJS, TypeScript, TypeORM, MySQL |
 | `agente-nfc/` | Detección de tarjetas y envío de UID/estados al cliente conectado. | Python, WebSocket, PC/SC nativo |
+| `servicio-analitica/` | Sesiones de clase, inasistencias calculadas, indicadores, alertas de riesgo, calendario académico y exportaciones CSV/PDF. Solo lee el núcleo mediante vistas contrato. | Node.js, NestJS, TypeORM, MySQL (base propia) |
 | Base AeroPass | Datos operativos de AeroPass NFC. | MySQL |
 | Base SIGEDIN | Datos académicos consultados por la integración. | MySQL |
 
@@ -160,6 +161,19 @@ AeroPass-NFC/
 │   ├── postman/             # Colección de pruebas de la API
 │   ├── .env.example
 │   ├── package.json
+│   └── README.md
+├── servicio-analitica/
+│   ├── src/
+│   │   ├── ingesta/         # Catálogos y lectura incremental de asistencias
+│   │   ├── sesiones/        # Cierre de sesiones y cálculo de AUSENTE
+│   │   ├── conciliacion/    # Conciliación nocturna con el núcleo
+│   │   ├── analitica/       # KPIs, sesiones, grupos, estudiantes, alertas
+│   │   ├── calendario/      # Festivos, recesos y clases canceladas
+│   │   ├── exportes/        # CSV/PDF en segundo plano
+│   │   └── operacion/       # Estado de sincronización y recálculos
+│   ├── sql/                 # Base propia, vistas contrato y permisos en el núcleo
+│   ├── test/                # Prueba de integración con MySQL
+│   ├── .env.example
 │   └── README.md
 └── README.md
 ```
@@ -267,13 +281,28 @@ Si PowerShell no permite activar el entorno virtual, se pueden ejecutar los coma
 
 Al iniciar, el agente prueba los puertos configurados y utiliza el primero que esté disponible. Por defecto, escucha en `127.0.0.1` y prueba los puertos `8765` a `8770`.
 
+### 4. Configurar e iniciar el servicio de analítica
+
+El servicio tiene su propia base (`aeropass_analitica`) y solo **lee** el núcleo a través de vistas contrato. Ejecuta una vez los scripts de `servicio-analitica/sql/` (en orden, cambiando las contraseñas) y copia en su `.env` los mismos `JWT_SECRET`, `JWT_ISSUER` y `JWT_AUDIENCE` del backend:
+
+```bash
+cd servicio-analitica
+npm install
+cp .env.example .env
+npm run build
+npm start
+```
+
+Queda disponible en `http://localhost:3100/api` y su Swagger en **http://localhost:3100/api/docs**. Las instrucciones completas, las métricas y la API están en [`servicio-analitica/README.md`](servicio-analitica/README.md).
+
 ### Orden de arranque recomendado
 
 1. Iniciar MySQL y comprobar la existencia de las bases de datos.
 2. Iniciar el backend y verificar su conexión con ambas bases de datos.
-3. Iniciar el agente en el equipo que tenga conectado el lector NFC.
-4. Abrir el frontend o cliente correspondiente y verificar la conexión a la API y al WebSocket local.
-5. Consultar la documentación Swagger para comprobar los endpoints y sus esquemas.
+3. Iniciar el servicio de analítica y comprobar `http://localhost:3100/api/salud`.
+4. Iniciar el agente en el equipo que tenga conectado el lector NFC.
+5. Abrir el frontend o cliente correspondiente y verificar la conexión a la API y al WebSocket local.
+6. Consultar la documentación Swagger para comprobar los endpoints y sus esquemas.
 
 ## Configuración
 
