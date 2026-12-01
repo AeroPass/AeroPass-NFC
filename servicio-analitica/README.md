@@ -106,6 +106,15 @@ cp .env.example .env            # Windows: Copy-Item .env.example .env
 
 Complete las contraseñas y copie **`JWT_SECRET`, `JWT_ISSUER` y `JWT_AUDIENCE` del `backend/.env`**: el servicio valida los mismos tokens. Las variables están comentadas en `.env.example`.
 
+**Conexión segura a MySQL.** MySQL 8 autentica por defecto con `caching_sha2_password`. Sin TLS, tras cada reinicio del servidor la primera conexión necesita la clave pública RSA del servidor, y `mysql2` solo la solicita si se permite. Elija una opción por conexión (`ANALITICA_DB_*` y `NUCLEO_DB_*`):
+
+| Entorno | Variables |
+|---|---|
+| Producción | `*_DB_SSL=true` (y `*_DB_SSL_CA=/ruta/ca.pem` si el certificado no lo firma una CA pública) |
+| MySQL local o red de confianza | `*_DB_ALLOW_PUBLIC_KEY_RETRIEVAL=true` (valor de `.env.example`) |
+
+Sin ninguna de las dos, el servicio falla al conectar con el mensaje `Server requested authentication using caching_sha2_password…`.
+
 ### 3. Ejecutar
 
 ```bash
@@ -172,6 +181,7 @@ En CI se ejecutan ambas con un contenedor MySQL 8.
 
 | Síntoma | Qué revisar |
 |---|---|
+| No arranca: `Server requested authentication using caching_sha2_password…` | Active TLS (`*_DB_SSL=true`) o, solo en MySQL local, `*_DB_ALLOW_PUBLIC_KEY_RETRIEVAL=true`. Ver "Conexión segura a MySQL". |
 | Los tableros no reflejan taps recientes | `GET /analitica/operacion/sincronizacion` → `retrasoSegundos`. Si crece, revise la conexión `NUCLEO_DB_*` y los logs. |
 | Un festivo aparece como ausencia masiva | Registre la excepción en `POST /analitica/calendario`; las sesiones se recalculan al instante. |
 | Se corrigieron horarios o matrículas en el núcleo | `POST /analitica/operacion/recalcular` para el rango afectado. |

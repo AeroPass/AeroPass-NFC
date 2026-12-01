@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { TypeOrmModuleOptions } from '@nestjs/typeorm';
 import type { ConexionBd } from '../config/configuracion';
 import { EsquemaInicial1764460800000 } from './migraciones/1764460800000-EsquemaInicial';
@@ -14,7 +15,21 @@ const comunes = {
   synchronize: false,
 };
 
-export function opcionesBaseAnalitica(conexion: ConexionBd): TypeOrmModuleOptions {
+/** TLS y autenticación caching_sha2_password (ver ConexionBd.permitirClavePublica). */
+export function opcionesSeguridad(conexion: ConexionBd) {
+  return {
+    ssl: conexion.ssl
+      ? {
+          rejectUnauthorized: true,
+          ...(conexion.sslCa ? { ca: readFileSync(conexion.sslCa, 'utf8') } : {}),
+        }
+      : undefined,
+    allowPublicKeyRetrieval: conexion.permitirClavePublica,
+  };
+}
+
+function conexionBase(conexion: ConexionBd, limite: number) {
+  const { ssl, allowPublicKeyRetrieval } = opcionesSeguridad(conexion);
   return {
     ...comunes,
     host: conexion.host,
@@ -23,24 +38,25 @@ export function opcionesBaseAnalitica(conexion: ConexionBd): TypeOrmModuleOption
     password: conexion.contrasena,
     database: conexion.nombre,
     logging: conexion.registrarConsultas,
+    ssl,
+    // TypeORM entrega "extra" tal cual a mysql2.
+    extra: { connectionLimit: limite, allowPublicKeyRetrieval },
+  };
+}
+
+export function opcionesBaseAnalitica(conexion: ConexionBd): TypeOrmModuleOptions {
+  return {
+    ...conexionBase(conexion, 10),
     migrations: [EsquemaInicial1764460800000],
     migrationsRun: true,
     migrationsTableName: 'migraciones_analitica',
-    extra: { connectionLimit: 10 },
   };
 }
 
 export function opcionesBaseNucleo(conexion: ConexionBd): TypeOrmModuleOptions {
   return {
-    ...comunes,
+    ...conexionBase(conexion, 4),
     name: NUCLEO,
-    host: conexion.host,
-    port: conexion.puerto,
-    username: conexion.usuario,
-    password: conexion.contrasena,
-    database: conexion.nombre,
-    logging: conexion.registrarConsultas,
     migrationsRun: false,
-    extra: { connectionLimit: 4 },
   };
 }

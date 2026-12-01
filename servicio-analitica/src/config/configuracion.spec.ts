@@ -41,6 +41,22 @@ describe('cargarConfiguracion', () => {
     expect(() => cargarConfiguracion(sinNucleo)).toThrow(/NUCLEO_DB_HOST/);
   });
 
+  it('lee TLS y la recuperación de clave pública por conexión', () => {
+    const porDefecto = cargarConfiguracion(base);
+    expect(porDefecto.baseAnalitica).toMatchObject({ ssl: false, sslCa: null, permitirClavePublica: false });
+
+    const config = cargarConfiguracion({
+      ...base,
+      ANALITICA_DB_SSL: 'true',
+      ANALITICA_DB_SSL_CA: '/certs/ca.pem',
+      NUCLEO_DB_ALLOW_PUBLIC_KEY_RETRIEVAL: 'true',
+    });
+    expect(config.baseAnalitica).toMatchObject({ ssl: true, sslCa: '/certs/ca.pem', permitirClavePublica: false });
+    expect(config.baseNucleo).toMatchObject({ ssl: false, permitirClavePublica: true });
+
+    expect(() => cargarConfiguracion({ ...base, NUCLEO_DB_SSL_CA: '/certs/ca.pem' })).toThrow(/NUCLEO_DB_SSL=true/);
+  });
+
   it('lee la lista de orígenes CORS', () => {
     const config = cargarConfiguracion({ ...base, CORS_ORIGENES: 'http://localhost:5500, http://127.0.0.1:5500' });
     expect(config.aplicacion.origenesCors).toEqual(['http://localhost:5500', 'http://127.0.0.1:5500']);

@@ -12,6 +12,17 @@ export interface ConexionBd {
   contrasena: string;
   nombre: string;
   registrarConsultas: boolean;
+  /** Conexión cifrada (TLS) con verificación del certificado del servidor. */
+  ssl: boolean;
+  /** Ruta a la CA que firmó el certificado del servidor (opcional, solo con ssl). */
+  sslCa: string | null;
+  /**
+   * Con caching_sha2_password (por defecto en MySQL 8) y sin TLS, la primera
+   * conexión tras reiniciar MySQL necesita la clave pública RSA del servidor.
+   * mysql2 ≥ 3.25 no la pide salvo que se permita aquí. Úselo solo en redes
+   * de confianza (localhost, contenedor de CI); en producción prefiera ssl.
+   */
+  permitirClavePublica: boolean;
 }
 
 export interface ConfiguracionAnalitica {
@@ -93,6 +104,11 @@ class LectorEntorno {
   }
 
   conexion(prefijo: string, nombrePorDefecto: string): ConexionBd {
+    const ssl = this.booleano(`${prefijo}_DB_SSL`, false);
+    const sslCa = this.entorno[`${prefijo}_DB_SSL_CA`]?.trim() || null;
+    if (sslCa && !ssl) {
+      throw new Error(`${prefijo}_DB_SSL_CA solo tiene efecto con ${prefijo}_DB_SSL=true.`);
+    }
     return {
       host: this.texto(`${prefijo}_DB_HOST`),
       puerto: this.entero(`${prefijo}_DB_PORT`, 1, 65535, 3306),
@@ -100,6 +116,9 @@ class LectorEntorno {
       contrasena: this.texto(`${prefijo}_DB_PASSWORD`, ''),
       nombre: this.texto(`${prefijo}_DB_DATABASE`, nombrePorDefecto),
       registrarConsultas: this.booleano(`${prefijo}_DB_LOGGING`, false),
+      ssl,
+      sslCa,
+      permitirClavePublica: this.booleano(`${prefijo}_DB_ALLOW_PUBLIC_KEY_RETRIEVAL`, false),
     };
   }
 }
