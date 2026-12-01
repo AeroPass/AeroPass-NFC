@@ -1,9 +1,12 @@
 node_modules/
 dist/
 coverage/
-exportes/
+# Archivos generados por las exportaciones. Anclado a la raíz del servicio:
+# sin la barra inicial también ignoraría el código fuente de src/exportes/.
+/exportes/
 .env
 .env.*
 !.env.example
 *.log
 *.tsbuildinfo
+.DS_Store
